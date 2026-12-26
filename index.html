@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>বাড়ির কাজ জমা দিন । কচিকাঁচার বর্ণমালা</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, "Noto Sans Bengali", sans-serif; margin: 0; background: #f6f7f9; color: #1a1a1a; }
+  main { max-width: 480px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 1.35rem; text-align: center; margin: 12px 0 4px; }
+  .sub { text-align: center; color: #555; margin: 0 0 20px; }
+  .card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  label { display: block; font-weight: 600; margin: 16px 0 6px; }
+  label:first-child { margin-top: 0; }
+  select, input[type=file] { width: 100%; font-size: 1rem; padding: 12px; border: 1px solid #bbb; border-radius: 10px; background: #fff; }
+  select:disabled { background: #eee; color: #888; }
+  button.submit { width: 100%; margin-top: 22px; padding: 14px; font-size: 1.05rem; font-weight: 700;
+    border: 0; border-radius: 10px; background: #1b7a43; color: #fff; cursor: pointer; }
+  button.submit:disabled { background: #9db8a8; cursor: not-allowed; }
+  .hint { font-size: .88rem; color: #555; margin-top: 6px; }
+  .msg { margin-top: 16px; padding: 12px; border-radius: 10px; display: none; white-space: pre-line; }
+  .msg.err { display: block; background: #fdecec; color: #8a1c1c; }
+  .msg.ok  { display: block; background: #e7f6ec; color: #14532d; }
+  #signedIn { display: none; margin-top: 10px; font-size: .95rem; }
+  #previews { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  #previews img { width: 76px; height: 76px; object-fit: cover; border-radius: 8px; border: 1px solid #ddd; }
+  .dummy-banner { display: none; background: #fff4cc; border: 1px solid #e3c34d; color: #6b5500;
+    padding: 10px 12px; border-radius: 10px; margin-bottom: 14px; font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>বাড়ির কাজ জমা দিন</h1>
+  <p class="sub">কচিকাঁচার বর্ণমালা</p>
+  <div class="dummy-banner" id="dummyBanner">⚠️ পরীক্ষামূলক (dummy) তথ্য দেখানো হচ্ছে — backend-এর সঙ্গে যোগাযোগ হয়নি।</div>
+  <div class="card" id="formCard">
+    <label>১. Google দিয়ে sign in করুন</label>
+    <div id="gisButton"></div>
+    <div id="signedIn"></div>
+
+    <label for="batch">২. স্কুল / ব্যাচ বেছে নিন</label>
+    <select id="batch" disabled><option value="">— লোড হচ্ছে… —</option></select>
+
+    <label for="student">৩. ছাত্র-ছাত্রীর নাম বেছে নিন</label>
+    <select id="student" disabled><option value="">— আগে ব্যাচ বেছে নিন —</option></select>
+
+    <label for="photos">৪. বাড়ির কাজের ছবি (সর্বোচ্চ ৫টি)</label>
+    <input type="file" id="photos" accept="image/*" multiple>
+    <div class="hint" id="photoHint">ছবি পাঠানোর আগে ছোট করে নেওয়া হবে, যাতে মোবাইল ডেটা কম লাগে।</div>
+    <div id="previews"></div>
+
+    <button class="submit" id="submitBtn" disabled>জমা দিন</button>
+    <div class="msg" id="msg"></div>
+  </div>
+  <div class="card" id="doneCard" style="display:none; text-align:center;">
+    <h2>✅ জমা হয়েছে, ধন্যবাদ!</h2>
+    <p id="doneText"></p>
+    <button class="submit" onclick="location.reload()">আরেকটি জমা দিন</button>
+  </div>
+</main>
+
+<script>
+/* ================= CONFIG — Iqbal fills these two in (see SETUP.md) ================= */
+const GOOGLE_CLIENT_ID = "950975583088-i29bvesu2gf81ha026ivoatf9vi0tj3i.apps.googleusercontent.com";   // e.g. 1234567890-abc.apps.googleusercontent.com
+const BACKEND_URL      = "https://script.google.com/macros/s/AKfycbxUro8KaRPgO_2cgloknQDjXZtoAsEJqR23cfbWBWTOuCfFkTECXuYGrPjLCMCSgl4JPg/exec";  // e.g. https://script.google.com/macros/s/AKfy.../exec
+/* ==================================================================================== */
+
+const MAX_FILES = 5;
+const MAX_DIMENSION = 1600;          // px, longest side after resize
+const JPEG_QUALITY = 0.82;
+
+/* Dummy fallback — shown ONLY if the backend cannot be reached (prototype testing). */
+const DUMMY_DATA = {
+  dummy: true,
+  batches: [
+    { id: "dummy_school_01", name: "ডামি স্কুল-০১" },
+    { id: "dummy_school_02", name: "ডামি স্কুল-০২" }
+  ],
+  students: [
+    { id: "D001", name: "Dummy Student One",   batchId: "dummy_school_01" },
+    { id: "D002", name: "Dummy Student Two",   batchId: "dummy_school_01" },
+    { id: "D003", name: "Dummy Student Three", batchId: "dummy_school_02" }
+  ]
+};
+
+let idToken = null;        // Google ID token (JWT) from GIS
+let signedInEmail = null;
+let schoolData = null;     // { batches: [...], students: [...] }
+
+const $ = id => document.getElementById(id);
+const batchSel = $("batch"), studentSel = $("student"), photosInput = $("photos"),
+      submitBtn = $("submitBtn"), msg = $("msg");
+
+function showMsg(text, kind) { msg.textContent = text; msg.className = "msg " + kind; }
+function clearMsg() { msg.textContent = ""; msg.className = "msg"; }
+
+function refreshSubmit() {
+  submitBtn.disabled = !(idToken && batchSel.value && studentSel.value && photosInput.files.length > 0);
+}
+
+/* ---------- Google Identity Services sign-in ---------- */
+window.addEventListener("load", () => {
+  if (GOOGLE_CLIENT_ID.startsWith("PASTE_")) {
+    $("gisButton").innerHTML = "<em>GOOGLE_CLIENT_ID এখনো বসানো হয়নি (SETUP.md দেখুন)।</em>";
+  } else {
+    google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      callback: onCredential,
+      auto_select: false
+    });
+    google.accounts.id.renderButton($("gisButton"),
+      { theme: "outline", size: "large", text: "signin_with", width: 320 });
+  }
+  loadSchoolData();
+});
+
+function onCredential(response) {
+  idToken = response.credential;
+  // Decode payload ONLY to display the email; the backend verifies the token properly.
+  try {
+    const payload = JSON.parse(atob(idToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    signedInEmail = payload.email || "";
+  } catch (e) { signedInEmail = ""; }
+  $("gisButton").style.display = "none";
+  const el = $("signedIn");
+  el.style.display = "block";
+  el.textContent = "✅ Sign in হয়েছে: " + signedInEmail;
+  refreshSubmit();
+}
+
+/* ---------- Batch / student lists from backend (dummy fallback) ---------- */
+async function loadSchoolData() {
+  try {
+    if (BACKEND_URL.startsWith("PASTE_")) throw new Error("BACKEND_URL not set");
+    const res = await fetch(BACKEND_URL + "?action=data");
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    schoolData = await res.json();
+    if (!schoolData || !Array.isArray(schoolData.batches)) throw new Error("Bad data");
+  } catch (e) {
+    schoolData = DUMMY_DATA;
+    $("dummyBanner").style.display = "block";
+  }
+  batchSel.innerHTML = '<option value="">— ব্যাচ বেছে নিন —</option>';
+  schoolData.batches.forEach(b => {
+    const o = document.createElement("option");
+    o.value = b.id; o.textContent = b.name || b.id;
+    batchSel.appendChild(o);
+  });
+  batchSel.disabled = false;
+}
+
+batchSel.addEventListener("change", () => {
+  studentSel.innerHTML = '<option value="">— ছাত্র-ছাত্রী বেছে নিন —</option>';
+  const list = (schoolData ? schoolData.students : [])
+    .filter(s => s.batchId === batchSel.value)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  list.forEach(s => {
+    const o = document.createElement("option");
+    o.value = s.id; o.textContent = s.name;
+    studentSel.appendChild(o);
+  });
+  studentSel.disabled = !batchSel.value || list.length === 0;
+  refreshSubmit();
+});
+studentSel.addEventListener("change", refreshSubmit);
+
+/* ---------- Photo picker: max 5, previews ---------- */
+photosInput.addEventListener("change", () => {
+  clearMsg();
+  const files = [...photosInput.files];
+  if (files.length > MAX_FILES) {
+    showMsg("সর্বোচ্চ " + MAX_FILES + "টি ছবি দেওয়া যাবে। আপনি " + files.length + "টি বেছেছেন — কমিয়ে আবার বেছে নিন।", "err");
+    photosInput.value = "";
+    $("previews").innerHTML = "";
+    refreshSubmit();
+    return;
+  }
+  $("previews").innerHTML = "";
+  files.forEach(f => {
+    const img = document.createElement("img");
+    img.src = URL.createObjectURL(f);
+    img.alt = f.name;
+    $("previews").appendChild(img);
+  });
+  refreshSubmit();
+});
+
+/* ---------- Resize / re-encode to JPEG (max 1600px) ---------- */
+async function resizeToJpeg(file) {
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch (e) {
+    throw new Error("“" + file.name + "” ছবিটা এই ফোনে খোলা যাচ্ছে না (HEIC হলে JPG করে আবার চেষ্টা করুন)।");
+  }
+  const scale = Math.min(1, MAX_DIMENSION / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", JPEG_QUALITY));
+  if (!blob) throw new Error("“" + file.name + "” ছবিটা তৈরি করা যায়নি।");
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+  return { name: file.name, mimeType: "image/jpeg", dataBase64: dataUrl.split(",")[1] };
+}
+
+/* ---------- Submit ---------- */
+submitBtn.addEventListener("click", async () => {
+  clearMsg();
+  submitBtn.disabled = true;
+  submitBtn.textContent = "পাঠানো হচ্ছে… অপেক্ষা করুন";
+  try {
+    const images = [];
+    for (const f of photosInput.files) images.push(await resizeToJpeg(f));
+    const payload = {
+      idToken: idToken,
+      batchId: batchSel.value,
+      studentId: studentSel.value,
+      images: images
+    };
+    // text/plain avoids a CORS preflight, which Apps Script Web Apps cannot answer.
+    const res = await fetch(BACKEND_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
+    const result = await res.json();
+    if (!result.ok) throw new Error(result.error || "জমা দেওয়া যায়নি।");
+    $("formCard").style.display = "none";
+    $("doneCard").style.display = "block";
+    $("doneText").textContent =
+      result.studentName + " (" + result.batchName + ") — " + result.fileCount +
+      "টি ছবি জমা হয়েছে। সময়: " + result.timestamp;
+  } catch (e) {
+    showMsg("দুঃখিত, জমা দেওয়া যায়নি।\n" + e.message + "\nআবার চেষ্টা করুন; না হলে স্কুলে জানান।", "err");
+    submitBtn.textContent = "জমা দিন";
+    refreshSubmit();
+  }
+});
+</script>
+</body>
+</html>

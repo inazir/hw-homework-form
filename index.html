@@ -56,6 +56,7 @@
     <label>১. Google দিয়ে sign in করুন</label>
     <div id="gisButton"></div>
     <div id="signedIn"></div>
+    <div id="guardianMsg" class="msg"></div>
 
     <label for="batch">২. স্কুল / ব্যাচ বেছে নিন</label>
     <select id="batch" disabled><option value="">— আগে sign in করুন —</option></select>
@@ -165,7 +166,9 @@ async function loadSchoolData() {
     if (!res.ok) throw new Error("HTTP " + res.status);
     schoolData = await res.json();
     if (schoolData && schoolData.ok && schoolData.students.length === 0) {
-      showMsg("এই ইমেইলের সঙ্গে কোনো ছাত্র-ছাত্রীর তথ্য পাওয়া যায়নি। সঠিক অভিভাবকের ইমেইল দিয়ে sign in করুন, অথবা স্কুলে যোগাযোগ করুন।", "err");
+      const gm = $("guardianMsg");
+      gm.textContent = "এই ইমেইলের সঙ্গে কোনো ছাত্র-ছাত্রীর তথ্য পাওয়া যায়নি। সঠিক অভিভাবকের ইমেইল দিয়ে sign in করুন, অথবা স্কুলে যোগাযোগ করুন।";
+      gm.className = "msg err";
     }
     if (!schoolData || !Array.isArray(schoolData.batches)) throw new Error("Bad data");
   } catch (e) {

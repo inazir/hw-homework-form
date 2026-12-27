@@ -68,6 +68,7 @@
     <div id="previews"></div>
 
     <button class="submit" id="submitBtn" disabled>জমা দিন</button>
+    <div class="hint" id="missingHint" style="text-align:center;"></div>
     <div class="msg" id="msg"></div>
   </div>
   <div class="card" id="doneCard" style="display:none; text-align:center;">
@@ -114,6 +115,12 @@ function clearMsg() { msg.textContent = ""; msg.className = "msg"; }
 
 function refreshSubmit() {
   submitBtn.disabled = !(idToken && batchSel.value && studentSel.value && photosInput.files.length > 0);
+  const missing = [];
+  if (!idToken) missing.push("উপরে Google দিয়ে sign in করুন");
+  if (!batchSel.value) missing.push("স্কুল / ব্যাচ বেছে নিন");
+  if (!studentSel.value) missing.push("ছাত্র-ছাত্রীর নাম বেছে নিন");
+  if (!photosInput.files.length) missing.push("ছবি বেছে নিন");
+  $("missingHint").textContent = missing.length ? "বাকি আছে: " + missing.join(" • ") : "";
 }
 
 /* ---------- Google Identity Services sign-in ---------- */

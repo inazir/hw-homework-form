@@ -58,7 +58,7 @@
     <div id="signedIn"></div>
 
     <label for="batch">২. স্কুল / ব্যাচ বেছে নিন</label>
-    <select id="batch" disabled><option value="">— লোড হচ্ছে… —</option></select>
+    <select id="batch" disabled><option value="">— আগে sign in করুন —</option></select>
 
     <label for="student">৩. ছাত্র-ছাত্রীর নাম বেছে নিন</label>
     <select id="student" disabled><option value="">— আগে ব্যাচ বেছে নিন —</option></select>
@@ -136,7 +136,6 @@ window.addEventListener("load", () => {
     google.accounts.id.renderButton($("gisButton"),
       { theme: "outline", size: "large", text: "signin_with", width: 320 });
   }
-  loadSchoolData();
 });
 
 function onCredential(response) {
@@ -151,15 +150,23 @@ function onCredential(response) {
   el.style.display = "block";
   el.textContent = "✅ Sign in হয়েছে: " + signedInEmail;
   refreshSubmit();
+  loadSchoolData();
 }
 
 /* ---------- Batch / student lists from backend (dummy fallback) ---------- */
 async function loadSchoolData() {
   try {
     if (BACKEND_URL.startsWith("PASTE_")) throw new Error("BACKEND_URL not set");
-    const res = await fetch(BACKEND_URL + "?action=data");
+    const res = await fetch(BACKEND_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ action: "myStudents", idToken: idToken })
+    });
     if (!res.ok) throw new Error("HTTP " + res.status);
     schoolData = await res.json();
+    if (schoolData && schoolData.ok && schoolData.students.length === 0) {
+      showMsg("এই ইমেইলের সঙ্গে কোনো ছাত্র-ছাত্রীর তথ্য পাওয়া যায়নি। সঠিক অভিভাবকের ইমেইল দিয়ে sign in করুন, অথবা স্কুলে যোগাযোগ করুন।", "err");
+    }
     if (!schoolData || !Array.isArray(schoolData.batches)) throw new Error("Bad data");
   } catch (e) {
     schoolData = DUMMY_DATA;

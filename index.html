@@ -39,7 +39,7 @@
 <main>
   <h1>বাড়ির কাজ জমা দিন</h1>
   <p class="sub">কচিকাঁচার বর্ণমালা অনলাইন স্কুল</p>
-  <div class="instructions">
+  <div class="instructions" id="instructions">
     <h2>বাড়ির কাজ জমা দেয়ার নিয়ম</h2>
     <p>সম্মানিত অভিভাবক,</p>
     <ul>
@@ -334,6 +334,7 @@ submitBtn.addEventListener("click", async () => {
     const result = await res.json();
     if (!result.ok) throw new Error(result.error || "জমা দেওয়া যায়নি।");
     $("formCard").style.display = "none";
+    $("instructions").style.display = "none";
     $("doneCard").style.display = "block";
     $("doneText").textContent =
       result.studentName + " (" + result.batchName + ") — " + result.fileCount +

@@ -47,8 +47,7 @@
     <select id="student" disabled><option value="">— আগে ব্যাচ বেছে নিন —</option></select>
 
     <label for="photos">৪. বাড়ির কাজের ছবি (সর্বোচ্চ ৫টি)</label>
-    <input type="file" id="photos" accept="image/*" multiple>
-    <div class="hint" id="photoHint">ছবি পাঠানোর আগে ছোট করে নেওয়া হবে, যাতে মোবাইল ডেটা কম লাগে।</div>
+    <input type="file" id="photos" accept="image/*,.heic,.heif,image/heic,image/heif" multiple>
     <div id="previews"></div>
 
     <button class="submit" id="submitBtn" disabled>জমা দিন</button>
@@ -178,28 +177,72 @@ photosInput.addEventListener("change", () => {
     return;
   }
   $("previews").innerHTML = "";
-  files.forEach(f => {
+  files.forEach(async f => {
     const img = document.createElement("img");
-    img.src = URL.createObjectURL(f);
     img.alt = f.name;
     $("previews").appendChild(img);
+    if (isHeic(f)) {
+      try {
+        const bitmap = await decodeImage(f);
+        const canvas = document.createElement("canvas");
+        canvas.width = bitmap.width; canvas.height = bitmap.height;
+        canvas.getContext("2d").drawImage(bitmap, 0, 0);
+        img.src = canvas.toDataURL("image/jpeg", 0.7);
+      } catch (e) { img.alt = f.name + " (preview নেই, জমা হবে)"; }
+    } else {
+      img.src = URL.createObjectURL(f);
+    }
   });
   refreshSubmit();
 });
+
+/* ---------- HEIC/HEIF support (iPhone photos) ---------- */
+// Native decode first (Safari); if that fails, lazily load heic2any (libheif WASM)
+// from CDN — only HEIC uploads pay the download, conversion stays on the phone.
+let heic2anyPromise = null;
+function loadHeic2Any() {
+  if (!heic2anyPromise) {
+    heic2anyPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js";
+      script.onload = () => resolve(window.heic2any);
+      script.onerror = () => reject(new Error("HEIC converter লোড করা যায়নি। Internet সংযোগ দেখে আবার চেষ্টা করুন।"));
+      document.head.appendChild(script);
+    });
+  }
+  return heic2anyPromise;
+}
+function isHeic(file) {
+  return /\.(heic|heif)$/i.test(file.name) || file.type === "image/heic" || file.type === "image/heif";
+}
+async function decodeImage(file) {
+  try {
+    return await createImageBitmap(file);
+  } catch (e) {
+    if (!isHeic(file)) throw e;
+    const heic2any = await loadHeic2Any();
+    const converted = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.92 });
+    const jpegBlob = Array.isArray(converted) ? converted[0] : converted;
+    return await createImageBitmap(jpegBlob);
+  }
+}
 
 /* ---------- Resize / re-encode to JPEG (max 1600px) ---------- */
 async function resizeToJpeg(file) {
   let bitmap;
   try {
-    bitmap = await createImageBitmap(file);
+    bitmap = await decodeImage(file);
   } catch (e) {
-    throw new Error("“" + file.name + "” ছবিটা এই ফোনে খোলা যাচ্ছে না (HEIC হলে JPG করে আবার চেষ্টা করুন)।");
+    throw new Error("“" + file.name + "” ছবিটা খোলা যাচ্ছে না। অন্য ছবি দিয়ে আবার চেষ্টা করুন।");
   }
   const scale = Math.min(1, MAX_DIMENSION / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   const blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", JPEG_QUALITY));
   if (!blob) throw new Error("“" + file.name + "” ছবিটা তৈরি করা যায়নি।");
   const dataUrl = await new Promise((resolve, reject) => {

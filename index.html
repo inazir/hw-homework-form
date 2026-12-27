@@ -82,7 +82,7 @@
   <div class="card" id="doneCard" style="display:none; text-align:center;">
     <h2>✅ জমা হয়েছে, ধন্যবাদ!</h2>
     <p id="doneText"></p>
-    <button class="submit" onclick="location.reload()">আরেকটি জমা দিন</button>
+    <button class="submit" id="againBtn">আরেকটি জমা দিন</button>
   </div>
 </main>
 
@@ -225,6 +225,21 @@ function resetSignIn() {
 }
 $("switchEmail").addEventListener("click", () => { resetSignIn(); google.accounts.id.prompt(); });
 $("signOut").addEventListener("click", resetSignIn);
+$("againBtn").addEventListener("click", () => {
+  // Keep sign-in + verified student list: sibling in another batch can be
+  // submitted right away without signing in again.
+  $("doneCard").style.display = "none";
+  $("formCard").style.display = "block";
+  $("instructions").style.display = "block";
+  photosInput.value = "";
+  $("previews").innerHTML = "";
+  $("progressWrap").style.display = "none";
+  $("progressBar").style.width = "0%";
+  clearMsg();
+  submitBtn.textContent = "জমা দিন";
+  refreshSubmit();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
 
 /* ---------- Photo picker: max 5, previews ---------- */
 photosInput.addEventListener("change", () => {
@@ -330,28 +345,26 @@ submitBtn.addEventListener("click", async () => {
       images: images
     };
     // text/plain avoids a CORS preflight, which Apps Script Web Apps cannot answer.
-    // XMLHttpRequest (not fetch) so we can show real upload progress.
+    // NOTE: XHR upload-progress fails against Apps Script redirects (CORS),
+    // so use fetch with an animated indeterminate progress bar.
     $("progressWrap").style.display = "block";
-    const result = await new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("POST", BACKEND_URL);
-      xhr.setRequestHeader("Content-Type", "text/plain;charset=utf-8");
-      xhr.upload.onprogress = (ev) => {
-        if (ev.lengthComputable) {
-          const pct = Math.round(ev.loaded / ev.total * 100);
-          $("progressBar").style.width = pct + "%";
-          $("progressText").textContent = pct < 100
-            ? "পাঠানো হচ্ছে… " + pct + "%"
-            : "পাঠানো শেষ, সার্ভারে জমা হচ্ছে… অপেক্ষা করুন";
-        }
-      };
-      xhr.onload = () => {
-        try { resolve(JSON.parse(xhr.responseText)); }
-        catch (e) { reject(new Error("সার্ভার থেকে উত্তর পাওয়া যায়নি।")); }
-      };
-      xhr.onerror = () => reject(new Error("ইন্টারনেট সংযোগে সমস্যা হয়েছে।"));
-      xhr.send(JSON.stringify(payload));
-    });
+    let pct = 0;
+    $("progressBar").style.width = "0%";
+    $("progressText").textContent = "পাঠানো হচ্ছে… অপেক্ষা করুন";
+    const timer = setInterval(() => {
+      pct = Math.min(90, pct + Math.max(1, Math.round((90 - pct) / 8)));
+      $("progressBar").style.width = pct + "%";
+    }, 400);
+    let result;
+    try {
+      const res = await fetch(BACKEND_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      result = await res.json();
+    } finally { clearInterval(timer); }
+    $("progressBar").style.width = "100%";
     if (!result.ok) throw new Error(result.error || "জমা দেওয়া যায়নি।");
     $("formCard").style.display = "none";
     $("instructions").style.display = "none";

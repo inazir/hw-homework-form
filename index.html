@@ -82,7 +82,9 @@
   <div class="card" id="doneCard" style="display:none; text-align:center;">
     <h2>✅ জমা হয়েছে, ধন্যবাদ!</h2>
     <p id="doneText"></p>
+    <p><a id="folderLink" href="#" target="_blank" rel="noopener" style="display:none;color:#1d4ed8">📁 জমা দেওয়া ছবিগুলো দেখুন</a></p>
     <button class="submit" id="againBtn">আরেকটি জমা দিন</button>
+    <p style="color:#374151">আপনি এখন browser close করতে পারবেন।</p>
   </div>
 </main>
 
@@ -369,6 +371,7 @@ submitBtn.addEventListener("click", async () => {
     $("formCard").style.display = "none";
     $("instructions").style.display = "none";
     $("doneCard").style.display = "block";
+    if (result.folderUrl) { const fl = $("folderLink"); fl.href = result.folderUrl; fl.style.display = "inline"; }
     $("doneText").textContent =
       result.studentName + " (" + result.batchName + ") — " + result.fileCount +
       "টি ছবি জমা হয়েছে। সময়: " + result.timestamp;

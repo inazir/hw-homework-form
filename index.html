@@ -68,7 +68,7 @@
     </div>
 
     <label for="photos">৪. বাড়ির কাজের ছবি (সর্বোচ্চ ৫টি)</label>
-    <input type="file" id="photos" accept="image/*,.heic,.heif,image/heic,image/heif" multiple>
+    <input type="file" id="photos" disabled accept="image/*,.heic,.heif,image/heic,image/heif" multiple>
     <div id="previews"></div>
 
     <button class="submit" id="submitBtn" disabled>জমা দিন</button>
@@ -185,7 +185,9 @@ async function loadSchoolData() {
     o.value = b.id; o.textContent = b.name || b.id;
     batchSel.appendChild(o);
   });
-  batchSel.disabled = !(schoolData && schoolData.students && schoolData.students.length > 0);
+  const verified = !!(schoolData && schoolData.students && schoolData.students.length > 0);
+  batchSel.disabled = !verified;
+  photosInput.disabled = !verified;
 }
 
 batchSel.addEventListener("change", () => {
@@ -212,6 +214,7 @@ function resetSignIn() {
   batchSel.disabled = true;
   studentSel.innerHTML = '<option value="">— আগে ব্যাচ বেছে নিন —</option>';
   studentSel.disabled = true;
+  photosInput.disabled = true;
   $("gisButton").style.display = "block";
   google.accounts.id.disableAutoSelect();
   refreshSubmit();

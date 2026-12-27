@@ -73,6 +73,10 @@
 
     <button class="submit" id="submitBtn" disabled>জমা দিন</button>
     <div class="hint" id="missingHint" style="text-align:center;"></div>
+    <div id="progressWrap" style="display:none;margin-top:12px">
+      <div style="background:#e5e7eb;border-radius:999px;height:14px;overflow:hidden"><div id="progressBar" style="background:#15803d;height:100%;width:0%;transition:width .2s"></div></div>
+      <div id="progressText" style="text-align:center;font-size:.9rem;margin-top:6px;color:#374151"></div>
+    </div>
     <div class="msg" id="msg"></div>
   </div>
   <div class="card" id="doneCard" style="display:none; text-align:center;">
@@ -326,12 +330,28 @@ submitBtn.addEventListener("click", async () => {
       images: images
     };
     // text/plain avoids a CORS preflight, which Apps Script Web Apps cannot answer.
-    const res = await fetch(BACKEND_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(payload)
+    // XMLHttpRequest (not fetch) so we can show real upload progress.
+    $("progressWrap").style.display = "block";
+    const result = await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", BACKEND_URL);
+      xhr.setRequestHeader("Content-Type", "text/plain;charset=utf-8");
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) {
+          const pct = Math.round(ev.loaded / ev.total * 100);
+          $("progressBar").style.width = pct + "%";
+          $("progressText").textContent = pct < 100
+            ? "পাঠানো হচ্ছে… " + pct + "%"
+            : "পাঠানো শেষ, সার্ভারে জমা হচ্ছে… অপেক্ষা করুন";
+        }
+      };
+      xhr.onload = () => {
+        try { resolve(JSON.parse(xhr.responseText)); }
+        catch (e) { reject(new Error("সার্ভার থেকে উত্তর পাওয়া যায়নি।")); }
+      };
+      xhr.onerror = () => reject(new Error("ইন্টারনেট সংযোগে সমস্যা হয়েছে।"));
+      xhr.send(JSON.stringify(payload));
     });
-    const result = await res.json();
     if (!result.ok) throw new Error(result.error || "জমা দেওয়া যায়নি।");
     $("formCard").style.display = "none";
     $("instructions").style.display = "none";
@@ -340,6 +360,7 @@ submitBtn.addEventListener("click", async () => {
       result.studentName + " (" + result.batchName + ") — " + result.fileCount +
       "টি ছবি জমা হয়েছে। সময়: " + result.timestamp;
   } catch (e) {
+    $("progressWrap").style.display = "none";
     showMsg("দুঃখিত, জমা দেওয়া যায়নি।\n" + e.message + "\nআবার চেষ্টা করুন; না হলে স্কুলে জানান।", "err");
     submitBtn.textContent = "জমা দিন";
     refreshSubmit();

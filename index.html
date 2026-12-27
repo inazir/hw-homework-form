@@ -55,15 +55,17 @@
   <div class="card" id="formCard">
     <label>১. Google দিয়ে sign in করুন</label>
     <div id="gisButton"></div>
-    <div id="signedIn"></div>
+    <div id="signedInRow" style="display:none;align-items:center;gap:10px;flex-wrap:wrap"><div id="signedIn"></div><button type="button" id="signOut" style="background:none;border:1px solid #d1d5db;border-radius:999px;padding:2px 10px;font-size:.8rem;color:#374151">Sign out</button></div>
     <div id="guardianMsg" class="msg"></div>
     <button type="button" id="switchEmail" style="display:none;margin-top:8px;background:none;border:none;color:#1d4ed8;text-decoration:underline;font-size:.95rem;padding:0">অন্য email দিয়ে sign in করুন</button>
 
+    <div id="batchStudentFields" style="display:none">
     <label for="batch">২. স্কুল / ব্যাচ বেছে নিন</label>
     <select id="batch" disabled><option value="">— আগে sign in করুন —</option></select>
 
     <label for="student">৩. ছাত্র-ছাত্রীর নাম বেছে নিন</label>
     <select id="student" disabled><option value="">— আগে ব্যাচ বেছে নিন —</option></select>
+    </div>
 
     <label for="photos">৪. বাড়ির কাজের ছবি (সর্বোচ্চ ৫টি)</label>
     <input type="file" id="photos" accept="image/*,.heic,.heif,image/heic,image/heif" multiple>
@@ -149,9 +151,8 @@ function onCredential(response) {
   } catch (e) { signedInEmail = ""; }
   $("gisButton").style.display = "none";
   const el = $("signedIn");
-  el.style.display = "block";
+  $("signedInRow").style.display = "flex";
   el.textContent = "✅ Sign in হয়েছে: " + signedInEmail;
-  $("switchEmail").style.display = "block";
   refreshSubmit();
   loadSchoolData();
 }
@@ -171,6 +172,9 @@ async function loadSchoolData() {
       const gm = $("guardianMsg");
       gm.textContent = "এই ইমেইলের সঙ্গে কোনো ছাত্র-ছাত্রীর তথ্য পাওয়া যায়নি। সঠিক অভিভাবকের ইমেইল দিয়ে sign in করুন, অথবা স্কুলে যোগাযোগ করুন।";
       gm.className = "msg err";
+      $("switchEmail").style.display = "block";
+    } else if (schoolData && schoolData.ok) {
+      $("batchStudentFields").style.display = "block";
     }
     if (!schoolData || !Array.isArray(schoolData.batches)) throw new Error("Bad data");
   } catch (e) {
@@ -200,10 +204,11 @@ batchSel.addEventListener("change", () => {
   refreshSubmit();
 });
 studentSel.addEventListener("change", refreshSubmit);
-$("switchEmail").addEventListener("click", () => {
+function resetSignIn() {
   idToken = null; signedInEmail = ""; schoolData = null;
-  $("signedIn").style.display = "none";
+  $("signedInRow").style.display = "none";
   $("switchEmail").style.display = "none";
+  $("batchStudentFields").style.display = "none";
   const gm = $("guardianMsg"); gm.textContent = ""; gm.className = "msg";
   batchSel.innerHTML = '<option value="">— আগে sign in করুন —</option>';
   batchSel.disabled = true;
@@ -211,9 +216,10 @@ $("switchEmail").addEventListener("click", () => {
   studentSel.disabled = true;
   $("gisButton").style.display = "block";
   google.accounts.id.disableAutoSelect();
-  google.accounts.id.prompt();
   refreshSubmit();
-});
+}
+$("switchEmail").addEventListener("click", () => { resetSignIn(); google.accounts.id.prompt(); });
+$("signOut").addEventListener("click", resetSignIn);
 
 /* ---------- Photo picker: max 5, previews ---------- */
 photosInput.addEventListener("change", () => {

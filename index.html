@@ -59,7 +59,7 @@
     <div id="guardianMsg" class="msg"></div>
     <button type="button" id="switchEmail" style="display:none;margin-top:8px;background:none;border:none;color:#1d4ed8;text-decoration:underline;font-size:.95rem;padding:0">অন্য email দিয়ে sign in করুন</button>
 
-    <div id="batchStudentFields" style="display:none">
+    <div id="batchStudentFields">
     <label for="batch">২. স্কুল / ব্যাচ বেছে নিন</label>
     <select id="batch" disabled><option value="">— আগে sign in করুন —</option></select>
 
@@ -173,8 +173,6 @@ async function loadSchoolData() {
       gm.textContent = "এই ইমেইলের সঙ্গে কোনো ছাত্র-ছাত্রীর তথ্য পাওয়া যায়নি। সঠিক অভিভাবকের ইমেইল দিয়ে sign in করুন, অথবা স্কুলে যোগাযোগ করুন।";
       gm.className = "msg err";
       $("switchEmail").style.display = "block";
-    } else if (schoolData && schoolData.ok) {
-      $("batchStudentFields").style.display = "block";
     }
     if (!schoolData || !Array.isArray(schoolData.batches)) throw new Error("Bad data");
   } catch (e) {
@@ -187,7 +185,7 @@ async function loadSchoolData() {
     o.value = b.id; o.textContent = b.name || b.id;
     batchSel.appendChild(o);
   });
-  batchSel.disabled = false;
+  batchSel.disabled = !(schoolData && schoolData.students && schoolData.students.length > 0);
 }
 
 batchSel.addEventListener("change", () => {
@@ -208,7 +206,7 @@ function resetSignIn() {
   idToken = null; signedInEmail = ""; schoolData = null;
   $("signedInRow").style.display = "none";
   $("switchEmail").style.display = "none";
-  $("batchStudentFields").style.display = "none";
+
   const gm = $("guardianMsg"); gm.textContent = ""; gm.className = "msg";
   batchSel.innerHTML = '<option value="">— আগে sign in করুন —</option>';
   batchSel.disabled = true;

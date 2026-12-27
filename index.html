@@ -26,6 +26,11 @@
   #signedIn { display: none; margin-top: 10px; font-size: .95rem; }
   #previews { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   #previews img { width: 76px; height: 76px; object-fit: cover; border-radius: 8px; border: 1px solid #ddd; }
+  .instructions { background: #fff; border-radius: 14px; padding: 16px 18px; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 14px; font-size: .95rem; line-height: 1.55; }
+  .instructions h2 { font-size: 1.05rem; margin: 0 0 8px; }
+  .instructions p { margin: 0 0 8px; }
+  .instructions ul { margin: 0; padding-left: 20px; }
+  .instructions li { margin-bottom: 6px; }
   .dummy-banner { display: none; background: #fff4cc; border: 1px solid #e3c34d; color: #6b5500;
     padding: 10px 12px; border-radius: 10px; margin-bottom: 14px; font-size: .9rem; }
 </style>
@@ -34,6 +39,18 @@
 <main>
   <h1>বাড়ির কাজ জমা দিন</h1>
   <p class="sub">কচিকাঁচার বর্ণমালা</p>
+  <div class="instructions">
+    <h2>বাড়ির কাজ জমা দেয়ার নিয়ম</h2>
+    <p>সম্মানিত অভিভাবক,</p>
+    <ul>
+      <li>প্রথমে Google দিয়ে sign in করুন।</li>
+      <li>ড্রপ-ডাউন মেনু থেকে দয়া করে আপনার সন্তানের স্কুল / ব্যাচ এবং ছাত্র-ছাত্রীর নাম নির্বাচন করুন।</li>
+      <li>বাড়ির কাজের ঘরে আপনার সন্তানের বাড়ির কাজের ছবি অথবা ছবিগুলো (সর্বোচ্চ ৫টি) আপলোড করে ‘জমা দিন’ বাটনে ক্লিক করুন। বাড়ির কাজের একাধিক ছবি থাকলে সবগুলো ছবি একবারে জমা দিতে হয়। একাধিক ছবি একাধিক বারে জমা দিলে শুধু সবশেষে জমা দেয়া ছবিগুলোই জমা থাকে, আগেরগুলো মুছে যায়।</li>
+      <li>জমা সফল হলে আপনার sign in করা ইমেইলে একটি confirmation email যাবে।</li>
+      <li>সোমবার থেকে রবিবার সকাল ৮টা, এই সময়ের যেকোনো সময়ে অর্থাৎ পরবর্তী ক্লাসের সর্বোচ্চ ৬ দিন আগে বাড়ির কাজ জমা দেয়া যাবে।</li>
+    </ul>
+    <p style="margin-top:8px;">ধন্যবাদ</p>
+  </div>
   <div class="dummy-banner" id="dummyBanner">⚠️ পরীক্ষামূলক (dummy) তথ্য দেখানো হচ্ছে — backend-এর সঙ্গে যোগাযোগ হয়নি।</div>
   <div class="card" id="formCard">
     <label>১. Google দিয়ে sign in করুন</label>
